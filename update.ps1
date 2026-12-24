@@ -25,7 +25,15 @@ $UA = "MovieX-updater/1.0"
 # Ultimo commit del ramo (null se GitHub non e' raggiungibile).
 function Get-LatestCommit {
   try {
-    $url = "$apiBase/repos/$Repo/commits/$Branch"
+    $url = "$ApiBase/repos/$Repo/commits/$Branch"
+    return Invoke-RestMethod -Uri $url -Headers @{ "User-Agent" = $UA } -TimeoutSec 20
+  } catch { return $null }
+}
+
+# Ultima release pubblicata (null se non esistono release).
+function Get-LatestRelease {
+  try {
+    $url = "$ApiBase/repos/$Repo/releases/latest"
     return Invoke-RestMethod -Uri $url -Headers @{ "User-Agent" = $UA } -TimeoutSec 20
   } catch { return $null }
 }
@@ -39,7 +47,7 @@ function Read-StoredState {
 # Scarica lo zip del commit e copia i file sopra la copia locale.
 # Ritorna il numero di file copiati. In caso di errore non salva lo stato,
 # cosi' il prossimo avvio riprova l'aggiornamento.
-function Apply-Update([string]$sha) {
+function Apply-Update([string]$sha, [string]$version) {
   $tmp = Join-Path $env:TEMP ("moviex-update-" + [Guid]::NewGuid().ToString("N"))
   New-Item -ItemType Directory -Path $tmp | Out-Null
   try {
@@ -74,7 +82,7 @@ function Apply-Update([string]$sha) {
       $n++
     }
 
-    @{ sha = $sha; at = (Get-Date).ToString("o"); files = $n } | ConvertTo-Json -Compress | Set-Content -Path $stateFile -Encoding UTF8
+    @{ sha = $sha; at = (Get-Date).ToString("o"); files = $n; version = $version } | ConvertTo-Json -Compress | Set-Content -Path $stateFile -Encoding UTF8
     return $n
   } finally {
     Remove-Item $tmp -Recurse -Force -ErrorAction SilentlyContinue
@@ -88,18 +96,25 @@ Write-Host ""
 
 Write-Host ("Controllo aggiornamenti (GitHub: {0})..." -f $Repo)
 $latest = Get-LatestCommit
+$release = Get-LatestRelease
 $stored = Read-StoredState
+$version = if ($release) { $release.tag_name } else { $null }
 
 if ($null -eq $latest) {
   Write-Host "Impossibile contattare GitHub: avvio la versione locale."
 } elseif ($stored -and ($stored.sha -eq $latest.sha)) {
-  Write-Host ("MovieX e' aggiornato (ultimo controllo: {0})." -f $stored.at)
+  if ($version) { Write-Host ("MovieX e' aggiornato alla versione {0} (ultimo controllo: {1})." -f $version, $stored.at) }
+  else { Write-Host ("MovieX e' aggiornato (ultimo controllo: {0})." -f $stored.at) }
+  if ($version -and $stored.version -ne $version) {
+    @{ sha = $stored.sha; at = $stored.at; files = $stored.files; version = $version } | ConvertTo-Json -Compress | Set-Content -Path $stateFile -Encoding UTF8
+  }
 } else {
   $old = if ($stored) { $stored.sha.Substring(0, 7) } else { "nessuna (prima installazione)" }
   $msg = if ($latest.commit.message) { ($latest.commit.message -split "`n")[0] } else { "" }
-  Write-Host ("Aggiornamento disponibile: {0} -> {1}  ({2})" -f $old, $latest.sha.Substring(0, 7), $msg)
+  $verTxt = if ($version) { "  [versione {0}]" -f $version } else { "" }
+  Write-Host ("Aggiornamento disponibile: {0} -> {1}  ({2}){3}" -f $old, $latest.sha.Substring(0, 7), $msg, $verTxt)
   try {
-    $n = Apply-Update $latest.sha
+    $n = Apply-Update $latest.sha $version
     Write-Host ("Aggiornamento completato: {0} file aggiornati." -f $n)
   } catch {
     Write-Host ("Errore durante l'aggiornamento ({0}): avvio la versione locale." -f $_.Exception.Message)
