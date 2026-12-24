@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MovieX — Streaming</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="nav" id="nav">
+    <a class="logo" href="#" data-view="home">MovieX</a>
+    <nav class="nav-links">
+      <button class="nav-link active" data-view="home">Home</button>
+      <button class="nav-link" data-view="explore">Esplora</button>
+      <button class="nav-link" data-view="list">La mia lista</button>
+    </nav>
+    <div class="type-toggle" id="typeToggle" role="group" aria-label="Tipo contenuto">
+      <button class="tt-btn" data-type="Film">Film</button>
+      <button class="tt-btn" data-type="Serie TV">Serie TV</button>
+    </div>
+    <button class="nav-ghost" id="setupBtn" title="Cambia modalità TV/PC">Modalità</button>
+    <div class="search" id="search">
+      <button class="search-btn" id="searchBtn" aria-label="Cerca">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+      </button>
+      <input id="searchInput" type="search" placeholder="Titoli, generi…" autocomplete="off">
+    </div>
+    <div class="status" id="statusDots">
+      <span class="status-item" title="Stato verifica URL aggiornato">
+        <i class="dot" id="dotDomain"></i><span class="status-label">URL</span>
+      </span>
+      <span class="status-item" title="Stato adblock integrato">
+        <i class="dot" id="dotAdblock"></i><span class="status-label">Adblock</span>
+      </span>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero" id="hero" hidden></section>
+
+    <div id="rows"></div>
+
+    <section class="explore" id="explore" hidden>
+      <div class="filters">
+        <label class="f-sort">Ordina per
+          <select id="fSort"></select>
+        </label>
+        <label class="f-select">Genere
+          <select id="fGenere"></select>
+        </label>
+        <label class="f-select">Anno
+          <select id="fAnno"></select>
+        </label>
+      </div>
+      <div class="explore-head">
+        <h2 id="exploreTitle">Titoli</h2>
+        <span class="explore-count" id="exploreCount"></span>
+      </div>
+      <div class="grid" id="exploreGrid"></div>
+      <div class="sentinel" id="exploreSentinel"></div>
+    </section>
+
+    <p class="empty" id="empty" hidden></p>
+  </main>
+
+  <footer class="foot"><span id="domainFoot"></span></footer>
+
+  <div class="modal" id="modal" hidden>
+    <div class="modal-backdrop" data-close></div>
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="mTitle">
+      <button class="modal-close" data-close aria-label="Chiudi">✕</button>
+      <div class="m-hero" id="mHero">
+        <img id="mBackdrop" alt="">
+        <div class="m-hero-fade"></div>
+        <div class="m-hero-info">
+          <h2 id="mTitle"></h2>
+          <p class="meta" id="mMeta"></p>
+          <div class="m-actions">
+            <button class="btn" id="mWatch">▶ Guarda</button>
+            <button class="btn ghost" id="mListBtn"></button>
+            <a class="btn ghost" id="mOpen" target="_blank" rel="noopener noreferrer">Apri in scheda</a>
+          </div>
+        </div>
+      </div>
+      <div class="modal-body">
+        <div class="modal-main">
+          <div class="m-genres" id="mGenres"></div>
+          <h3 class="m-sec">Trama</h3>
+          <p class="desc" id="mDesc"></p>
+          <div class="m-crew" id="mCrew"></div>
+          <div class="m-cast" id="mCast"></div>
+        </div>
+        <div class="modal-side">
+          <div class="m-poster" id="mPoster"></div>
+          <div class="m-meta2" id="mExtra"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="loading" id="loading" hidden>
+    <div class="spinner"></div>
+  </div>
+
+  <div class="setup" id="setup" hidden>
+    <div class="setup-panel">
+      <div class="setup-logo">MovieX</div>
+      <h1>Come vuoi guardare?</h1>
+      <p class="setup-sub">Scegli la modalità più adatta al tuo schermo. Potrai cambiarla in qualsiasi momento dal pulsante "Modalità".</p>
+      <div class="setup-cards">
+        <button class="setup-card" data-mode="tv">
+          <svg viewBox="0 0 24 24" width="40" height="40" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="6" width="19" height="12" rx="2"/><path d="M8 21h8M12 18v3"/></svg>
+          <strong>Modalità TV</strong>
+          <span>Testi grandi e alta leggibilità, per guardare comodamente da divano.</span>
+        </button>
+        <button class="setup-card" data-mode="pc">
+          <svg viewBox="0 0 24 24" width="40" height="40" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg>
+          <strong>Modalità PC</strong>
+          <span>Interfaccia compatta e densa, pensata per mouse e tastiera.</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script src="catalog.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
