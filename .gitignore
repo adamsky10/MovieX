@@ -1,0 +1,14 @@
+# Browser integrato: enorme (Chromium ~200MB), non va su GitHub.
+# Viene scaricato da setup-browser.ps1 al primo avvio.
+APP/browser/
+
+# Liste blocco annunci: scaricate e aggiornate automaticamente da adblock.ps1
+APP/blocklist.txt
+APP/blocklist.meta
+
+# Stato aggiornamento locale (sha dell'ultimo commit applicato)
+.moviex-version
+
+# Backups temporanei
+*.tmp
+*.zip
