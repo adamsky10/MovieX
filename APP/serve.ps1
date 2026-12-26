@@ -5,7 +5,7 @@
 # streaming-community.promo (stessa origine, quindi niente CORS).
 param(
   [int]$Port = 8000,
-  [string]$Upstream = "https://streaming-community.promo",
+  [string]$Upstream = "https://sc.streaming-community.report",
   [switch]$OpenBrowser
 )
 
@@ -184,28 +184,34 @@ function Get-TelegramDomain([switch]$Force) {
     $html = Get-UrlText "https://t.me/s/streaming_community" 8000
     if ($html) {
       $msgs = [regex]::Matches($html, 'tgme_widget_message_text[^>]*>(.*?)</div>', [System.Text.RegularExpressions.RegexOptions]::Singleline)
-      $lastRaw = $null
+      $candidate = $null
+      $candidateText = $null
       foreach ($mm in $msgs) {
         $t = $mm.Groups[1].Value -replace '<[^>]+>', ' '
         $t = [System.Net.WebUtility]::HtmlDecode($t)
-        if ($t -match 'Nuovo\s*:') { $lastRaw = $mm.Groups[1].Value }
-      }
-      if ($lastRaw) {
-        # 1) Preferisce l'href del link (il testo visibile spesso non contiene il TLD)
-        $hm = [regex]::Match($lastRaw, 'href="(https?://[^"]+)"', [System.Text.RegularExpressions.RegexOptions]::IgnoreCase)
-        if ($hm.Success) {
-          try { $domain = ([System.Uri]$hm.Groups[1].Value).Host.ToLowerInvariant() } catch { $domain = $null }
-        } else {
-          # 2) Fallback sul testo
-          $t = $lastRaw -replace '<[^>]+>', ' '
-          $t = [System.Net.WebUtility]::HtmlDecode($t)
-          if ($t -match 'Nuovo\s*:\s*([^\s]+)') {
-            $domain = ($Matches[1] -replace '[\[\]]', '').ToLowerInvariant()
+        if ($t -match 'Nuovo\s*:') {
+          $candidate = $mm.Groups[1].Value
+          $candidateText = $t
+          # Ferma al primo messaggio con un href valido (non t.me/telegram)
+          $hms = [regex]::Matches($candidate, 'href="(https?://[^"]+)"', [System.Text.RegularExpressions.RegexOptions]::IgnoreCase)
+          foreach ($hm in $hms) {
+            try { $hst = ([System.Uri]$hm.Groups[1].Value).Host.ToLowerInvariant() } catch { $hst = $null }
+            if ($hst -and $hst -notin @("t.me", "telegram.me", "telegram.org", "web.telegram.org")) {
+              $domain = $hst
+              break
+            }
           }
+          if ($domain) { break }
         }
-        # Scarta valori senza TLD (es. "streaming-community" senza .promo)
-        if ($domain -and $domain -notmatch '\.') { $domain = $null }
       }
+      if (-not $domain -and $candidate) {
+        # 2) Fallback sul testo del messaggio
+        if ($candidateText -match 'Nuovo\s*:\s*([^\s]+)') {
+          $domain = ($Matches[1] -replace '[\[\]]', '').ToLowerInvariant()
+        }
+      }
+      # Scarta valori senza TLD (es. "streaming-community" senza .promo)
+      if ($domain -and ($domain -notmatch '\.' -or $domain -match '/' -or $domain -in @("t.me", "telegram.me", "telegram.org", "web.telegram.org"))) { $domain = $null }
     }
   } catch { $domain = $null }
   $tgCache[$key] = @{ at = [DateTime]::UtcNow; domain = $domain }
