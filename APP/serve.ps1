@@ -5,7 +5,7 @@
 # streaming-community.promo (stessa origine, quindi niente CORS).
 param(
   [int]$Port = 8000,
-  [string]$Upstream = "https://sc.streaming-community.report",
+  [string]$Upstream = "https://streaming-community.democrat",
   [switch]$OpenBrowser
 )
 
@@ -219,12 +219,74 @@ function Get-TelegramDomain([switch]$Force) {
 }
 
 function Update-DomainFromTelegram {
-  $newDomain = Get-TelegramDomain
+  $newDomain = Resolve-WorkingDomain
   if ($newDomain -and $newDomain -ne $currentDomain) {
-    Write-Host ("Adblock/dominio: passo da {0} a {1} (Telegram)" -f $currentDomain, $newDomain)
+    Write-Host ("Dominio: passo da {0} a {1} (verificato via API)" -f $currentDomain, $newDomain)
     $script:currentDomain = $newDomain
     $script:currentUpstream = "https://" + $newDomain
   }
+}
+
+# ---------- Risoluzione dominio con verifica API ----------
+# Telegram puo' annunciare domini che non servono piu' l'API (o non ancora).
+# Qui il candidato viene TESTATO davvero: solo se l'API risponde "ok" il
+# dominio viene adottato. In alternativa si seguono i redirect dei domini
+# noti (il sito reindirizza sempre al dominio attivo).
+$domainChkCache = @{}
+$domainChkTtl = [TimeSpan]::FromMinutes(10)
+
+# Testa https://<host>/api/v1/web/archive e ritorna l'host FINALE (dopo
+# eventuali redirect) se l'API risponde ok, altrimenti $null.
+function Test-ApiDomain([string]$hostName, [int]$Timeout = 12000) {
+  try {
+    $url = "https://$hostName/api/v1/web/archive?tipo=Film&count=1&limit=1"
+    $req = [System.Net.HttpWebRequest]::Create($url)
+    $req.UserAgent = $UA
+    $req.Accept = "*/*"
+    $req.Timeout = $Timeout
+    $req.AllowAutoRedirect = $true
+    try { $req.AutomaticDecompression = [System.Net.DecompressionMethods]::GZip -bor [System.Net.DecompressionMethods]::Deflate } catch {}
+    $resp = $null
+    try { $resp = $req.GetResponse() } catch [System.Net.WebException] { $resp = $_.Exception.Response }
+    if ($null -eq $resp) { return $null }
+    $finalHost = $null
+    try { $finalHost = $resp.ResponseUri.Host.ToLowerInvariant() } catch {}
+    $rs = $resp.GetResponseStream()
+    $ms = New-Object System.IO.MemoryStream
+    $buf = New-Object byte[] 65536
+    while (($n = $rs.Read($buf, 0, $buf.Length)) -gt 0) { $ms.Write($buf, 0, $n) }
+    $rs.Close(); $resp.Close()
+    $body = [Text.Encoding]::UTF8.GetString($ms.ToArray()); $ms.Dispose()
+    if ($body -match '"ok"\s*:\s*true') { return $finalHost }
+  } catch {}
+  return $null
+}
+
+# Trova un dominio con API funzionante, in ordine:
+# 1) candidato da Telegram (verificato)
+# 2) dominio corrente (segue redirect)
+# 3) domini noti storici (seguono redirect al dominio attivo)
+function Resolve-WorkingDomain([switch]$Force) {
+  $key = "chk"
+  if (-not $Force -and $domainChkCache.ContainsKey($key) -and (([DateTime]::UtcNow - $domainChkCache[$key].at) -lt $domainChkTtl)) {
+    return $domainChkCache[$key].domain
+  }
+  $found = $null
+
+  $tg = Get-TelegramDomain
+  if ($tg) { $found = Test-ApiDomain $tg }
+
+  if (-not $found) { $found = Test-ApiDomain $currentDomain }
+
+  if (-not $found) {
+    foreach ($d in @("sc.streaming-community.report", "streaming-community.report", "streaming-community.promo", "streaming-community.toys", "streaming-community.democrat")) {
+      $found = Test-ApiDomain $d
+      if ($found) { break }
+    }
+  }
+
+  $domainChkCache[$key] = @{ at = [DateTime]::UtcNow; domain = $found }
+  return $found
 }
 
 # Controllo dominio all'avvio (Telegram)
@@ -290,16 +352,17 @@ while ($listener.IsListening) {
       continue
     }
 
-    # ---- Dominio corrente (auto-check Telegram) ----
+    # ---- Dominio corrente (auto-check Telegram + verifica API) ----
     if ($rawPath -eq "/domain") {
       try { Update-DomainFromTelegram } catch {}
       $latest = Get-TelegramDomain
+      $verified = Resolve-WorkingDomain
       $version = $null
       $statePath = Join-Path (Split-Path $PSScriptRoot -Parent) ".moviex-version"
       if (Test-Path $statePath) {
         try { $version = ((Get-Content $statePath -Raw) | ConvertFrom-Json).version } catch { $version = $null }
       }
-      $o = [ordered]@{ current = $currentDomain; upstream = $currentUpstream; latest = $latest; ok = ($null -ne $latest); version = $version }
+      $o = [ordered]@{ current = $currentDomain; upstream = $currentUpstream; latest = $latest; verified = $verified; ok = ($null -ne $verified); version = $version }
       $json = $o | ConvertTo-Json -Compress
       $res.ContentType = "application/json; charset=utf-8"
       $bytes = [Text.Encoding]::UTF8.GetBytes($json)

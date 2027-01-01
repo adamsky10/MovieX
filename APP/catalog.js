@@ -7,8 +7,8 @@
 */
 
 window.MovieX = {
-  site: "https://sc.streaming-community.report",
-  img: "https://img.streaming-community.report",
+  site: "https://streaming-community.democrat",
+  img: "https://img.streaming-community.democrat",
 
   // Opzioni "ordina per" -> valore accettato dall'API (sort=...)
   sorts: [
